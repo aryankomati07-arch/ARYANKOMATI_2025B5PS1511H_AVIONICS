@@ -1,0 +1,67 @@
+
+%matplotlib widget
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
+
+#read depth data from csv file
+data = pd.read_csv(r"C:\Users\91994\Downloads\Depth Data.csv")
+data.columns
+data['Point']
+
+#convert depth values into numeric values and replace any string into NAN
+depth = pd.to_numeric(data["Depth (m)"], errors="coerce")
+
+#replacing known corrupted data point with the average of the values beside it
+depth[96] = (depth[95] + depth[97]) / 2
+
+#detect and replace abnormal readings using avg of the neighbourhood values
+for i in range(1, len(depth) - 1):
+    previous = depth[i - 1]
+    current = depth[i]
+    next_value = depth[i + 1]
+    if abs(current-previous)>100 and abs(current-next_value)>100 :
+        depth[i] = (previous + next_value)/2
+
+#copying the data points into another variable to smoothen them
+smooth_depth = depth.copy()
+
+#smoothening the data points using 5-point moving average to reduce random sensor noise
+for i in range(2, len(depth)-2):
+    smooth_depth[i] = (depth[i-2] + depth[i-1] + depth[i] + depth[i+1] + depth[i+2] ) / 5
+
+#create the figure
+plt.figure(figsize=(12,8))
+
+#setting the limits of the graph 
+plt.xlim(data["Point"].min()-10, data["Point"].max() +10)
+plt.ylim(smooth_depth.min() - 10, smooth_depth.max() + 10)
+
+#defining empty variables that will be updated during the animation
+line, = plt.plot([], [], linestyle='-', color='black')
+points, = plt.plot([], [], marker='o',linestyle ='none', color='red')
+
+#updating the graph by adding one data point at a time
+def update(frame):
+    x = data["Point"].iloc[:frame + 1]
+    y = smooth_depth.iloc[:frame + 1]
+    line.set_data(x, y)
+    points.set_data(x, y)
+
+    return line, points
+
+#animate the graph adding one data point per second defining the frame rate
+ani = FuncAnimation(
+    plt.gcf(),
+    update,
+    frames=len(data),
+    interval=1000,
+    repeat=False
+)
+
+#labelling the graph and adding grids making it to look cleaner
+plt.xlabel("Time(s)")
+plt.ylabel("Depth(m)")
+plt.title("Ship Depth vs Time")
+plt.grid(True)
+plt.show()

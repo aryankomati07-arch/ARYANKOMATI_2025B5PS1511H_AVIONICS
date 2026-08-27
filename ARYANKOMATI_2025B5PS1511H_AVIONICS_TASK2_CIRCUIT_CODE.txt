@@ -1,0 +1,215 @@
+//define pins used by components
+const int buzzer=2;
+const int button = 4;
+const int trig = 7;
+const int echo = 8;
+const int led = 3;
+
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+//initialize the i2c led
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+//define different states of the ship
+enum State {
+  OPEN_SEA,
+  ANCHOR_DROPPED,
+  STORM,
+  CHARYBDIS,
+  WRECKED
+};
+
+//initialize timers and starting time and state
+unsigned long stormStart = 0;
+State currentState = OPEN_SEA;
+unsigned long cStart = 0;
+unsigned long ledTimer = 0;
+int lastButtonState = HIGH;
+
+
+void setup()
+{
+  //initialise serial communication and set pin modes
+  Serial.begin(9600);
+  pinMode(buzzer, OUTPUT);
+  pinMode(button, INPUT_PULLUP);
+  pinMode(trig,OUTPUT);
+  pinMode(echo,INPUT);
+  pinMode(led,OUTPUT);
+  
+  //initialise lcd and display initial state
+  lcd.init();
+  lcd.backlight();
+  lcd.setCursor(0,0);
+  lcd.print("OPEN SEA");
+}
+
+
+void loop()
+{
+  //read current state of the button
+  int buttonState = digitalRead(button);
+
+  //detect new button press
+  if (buttonState == LOW && lastButtonState == HIGH) {
+    
+    //drop anchor when in open sea
+    if (currentState == OPEN_SEA) {
+    currentState = ANCHOR_DROPPED;
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("ANCHOR DROPPED");
+    }
+    
+    //raise the anchor if already dropped
+    else if (currentState == ANCHOR_DROPPED) {
+    currentState = OPEN_SEA;
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("OPEN SEA");
+    }
+    
+    //drop anchor in a storm before the 5 secs end
+    else if (currentState == STORM && millis() - stormStart < 5000) {
+    stormStart = 0;
+    currentState = ANCHOR_DROPPED;
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("ANCHOR DROPPED");
+    }
+    
+    //drop the anchor near charybdis before the 5 secs end
+    else if (currentState == CHARYBDIS && millis() - cStart < 5000) {
+    cStart = 0;
+    currentState = ANCHOR_DROPPED;
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("ANCHOR DROPPED");
+    }
+  }
+  //store the latest button state
+  lastButtonState = buttonState;
+  
+  
+  
+  
+  //STORM
+  
+  //read the light sensor
+  int light_value = analogRead(A0);
+  Serial.println(light_value);
+    
+  //keep the ship protected when anchor is dropped even if its dropped before the storm
+  if (currentState == ANCHOR_DROPPED && light_value <512){
+    currentState = ANCHOR_DROPPED;
+  }
+  
+  //enter storm state when light value drops below threshold
+  if(light_value<512 && currentState== OPEN_SEA && digitalRead(button) == HIGH ){
+    currentState =STORM;
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("STORM");
+    stormStart = millis();
+  }
+  
+  //handle storm state
+  if(currentState == STORM){
+    
+    //blink led every 500 milliseconds
+    //millis() starts when the program starts 
+    /*the led timer starts at 0 so its initially true then later
+    when ledtimer = millis waits for 5 secs before blinking again*/
+    if (millis() - ledTimer >= 500) {
+    ledTimer = millis();
+    digitalWrite(led, !digitalRead(led));
+    }
+    
+    /*we started stormstart when the storm started so it got 
+    the value of millis at that time therefore subtracting them 
+    gives the time it stays in storm*/
+    if(millis()-stormStart >= 5000){
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("WRECKED");
+    currentState = WRECKED;
+    }
+  }
+  else {
+    //turn off the LED when not in a storm
+    digitalWrite(led, LOW);
+  }
+  
+  //return to open sea when the storm ends
+  if(currentState == STORM && light_value>=512){
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("OPEN SEA");
+    currentState = OPEN_SEA;
+  }
+  
+  
+  
+  //CHARYBDIS
+  //CODE FOR CHARYBIS IS ALMOST THE SAME AS STORM 
+  
+  //send a trigger pulse to the ultrasonic sensor
+  //here we did lose some milliseconds but its negligeble
+  digitalWrite(trig, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+
+  digitalWrite(trig, LOW);
+  
+  //measure the time taken for the echo to return
+  long duration = pulseIn(echo, HIGH);
+  
+  //calculate the distance from the duration
+  long distance = duration * 0.034 / 2;
+  
+  //keep the ship protected while the anchor is dropped
+  if (currentState == ANCHOR_DROPPED && distance < 100){
+    currentState = ANCHOR_DROPPED;
+  }
+  
+  //enter the Charybdis state when an object is detected within 100 cm
+  if(distance<100 && currentState== OPEN_SEA && digitalRead(button) == HIGH ){
+    currentState =CHARYBDIS;
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("CHARYBDIS");
+    cStart = millis();
+  }
+  
+  //handle charybis
+  if(currentState == CHARYBDIS){
+    
+    //wreck the ship if Charybdis lasts for 5 seconds
+    if(millis()-cStart >= 5000){
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("WRECKED");
+    currentState = WRECKED;
+    }
+  }
+  
+  //return to open sea when the ship moves away from Charybdis
+  if(currentState == CHARYBDIS && distance>=100){
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("OPEN SEA");
+    currentState = OPEN_SEA;
+  }
+  
+  //sound the buzzer while near Charybdis
+  if (currentState == CHARYBDIS) {
+    digitalWrite(buzzer, HIGH);
+  }
+  else {
+    digitalWrite(buzzer, LOW);
+  }
+  
+}
