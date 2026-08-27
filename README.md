@@ -22,3 +22,24 @@ while also CHANGING the line with no value into NAN. If i had deleted it then al
 
 
 
+TASK 2 BREIFED
+
+--What it asked for
+-We had to make a circuit that could determine if its storm or open sea or if its charybdis while also coding for the button which dropped an anchor which told that they were safe.
+
+--What I did
+-Firstly I quickly connected everything that was required for the task as i knew how to do so from the ARC's induction task.
+-Now I first declared the pins which were connected.
+-Next I defined all the states we would tackle in this task which would make it easier for us to define later onn.
+-I then initialised everything.
+-Next I did it one by one I first wrote logic loops for the storm cause i knew that i could copy paste the same code for charybdis with some minor changes.
+-One mistake which I made initially was i didnt code the anchor alongside. I first coded for different possiblities without the anchor which then led to me wasting time later onn figuring out what needed to be changed with anchor.
+-I did the same for Charybdis but for charybdis we first had to calculate the distance which couldnt be done directly. We first had to trigger the signal which would then be recorded by the time elapsed for it to bounce back and come back again. 
+I then calculated the distance using the time it took for half of it cause it bounced back so the distance we need is just the half of it.
+-Next as i earlier mentioned the code was the same. 
+-Now came my biggest mistake i didnt read the file properly. We even had to raise the anchor. I tried doing so but the button wouldnt work. I then went through the code searching for bugs for the button when i found bugs in my logic which had to be fixed. Then later i had no clue what to do so i learnt about it. Then fixing the button problem and also writing all the button logic loops then and there reducing my problems.
+-The code and image have been uploaded and the link to the tinkercad file is at the top :).
+
+
+
+
